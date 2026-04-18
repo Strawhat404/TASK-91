@@ -230,27 +230,27 @@ Route::middleware(['auth.token', 'check.lockout'])->group(function () {
 
     // Route Package Publishing routes
     Route::get('/packages', [RoutePackageController::class, 'index'])
-        ->middleware('permission:resources.view');
+        ->middleware('permission:packages.view');
     Route::post('/packages', [RoutePackageController::class, 'store'])
-        ->middleware('permission:resources.manage');
+        ->middleware('permission:packages.manage');
     Route::get('/packages/{id}', [RoutePackageController::class, 'show'])
-        ->middleware('permission:resources.view');
+        ->middleware('permission:packages.view');
     Route::put('/packages/{id}', [RoutePackageController::class, 'update'])
-        ->middleware('permission:resources.manage');
+        ->middleware('permission:packages.manage');
     Route::post('/packages/{id}/publish', [RoutePackageController::class, 'publish'])
-        ->middleware('permission:resources.manage');
+        ->middleware('permission:packages.manage');
     Route::post('/packages/{id}/archive', [RoutePackageController::class, 'archive'])
-        ->middleware('permission:resources.manage');
+        ->middleware('permission:packages.manage');
 
     // Analytics / Back-office routes
     Route::get('/analytics/overview', [AnalyticsController::class, 'overview'])
-        ->middleware('permission:reports.view');
+        ->middleware('permission:analytics.view');
     Route::get('/analytics/enrollments', [AnalyticsController::class, 'enrollmentMetrics'])
-        ->middleware('permission:reports.view');
+        ->middleware('permission:analytics.view');
     Route::get('/analytics/bookings', [AnalyticsController::class, 'bookingMetrics'])
-        ->middleware('permission:reports.view');
+        ->middleware('permission:analytics.view');
     Route::get('/analytics/placements', [AnalyticsController::class, 'placementMetrics'])
-        ->middleware('permission:reports.view');
+        ->middleware('permission:analytics.view');
     Route::get('/analytics/operations', [AnalyticsController::class, 'operationalSummary'])
-        ->middleware('permission:reports.view');
+        ->middleware('permission:analytics.view');
 });

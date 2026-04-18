@@ -280,7 +280,7 @@ class WaitlistLifecycleApiTest extends TestCase
         $response->assertStatus(200);
     }
 
-    public function test_next_person_backfill_after_expired_offer(): void
+    public function test_next_person_backfill_after_cancellation(): void
     {
         $startTime = now()->addDays(2)->startOfHour();
         $endTime = $startTime->copy()->addMinutes(30);
@@ -326,6 +326,84 @@ class WaitlistLifecycleApiTest extends TestCase
         // Entry 2 should still be waiting
         $entry2->refresh();
         $this->assertEquals(WaitlistEntry::STATUS_WAITING, $entry2->status);
+    }
+
+    public function test_expired_offer_promotes_next_person_end_to_end(): void
+    {
+        $startTime = now()->addDays(2)->startOfHour();
+        $endTime = $startTime->copy()->addMinutes(30);
+
+        // Book and fill capacity
+        $booking = Booking::create([
+            'resource_id' => $this->resource->id,
+            'learner_id' => $this->learner->id,
+            'booked_by' => $this->user->id,
+            'status' => Booking::STATUS_CONFIRMED,
+            'start_time' => $startTime,
+            'end_time' => $endTime,
+            'version' => 1,
+            'confirmed_at' => now(),
+        ]);
+
+        // Add two learners to waitlist via API
+        $response1 = $this->withHeaders($this->auth())
+            ->postJson('/api/waitlist', [
+                'resource_id' => $this->resource->id,
+                'learner_id' => $this->learner->id,
+                'start_time' => $startTime->toIso8601String(),
+                'end_time' => $endTime->toIso8601String(),
+            ]);
+        $response1->assertStatus(201);
+        $entry1Id = $response1->json('data.id');
+
+        $response2 = $this->withHeaders($this->auth())
+            ->postJson('/api/waitlist', [
+                'resource_id' => $this->resource->id,
+                'learner_id' => $this->learner2->id,
+                'start_time' => $startTime->toIso8601String(),
+                'end_time' => $endTime->toIso8601String(),
+            ]);
+        $response2->assertStatus(201);
+        $entry2Id = $response2->json('data.id');
+
+        // Cancel booking — first in line gets offered
+        $this->withHeaders($this->auth())
+            ->postJson("/api/bookings/{$booking->id}/cancel")
+            ->assertStatus(200);
+
+        // Verify entry1 was offered
+        $entry1 = WaitlistEntry::find($entry1Id);
+        $this->assertEquals(WaitlistEntry::STATUS_OFFERED, $entry1->status);
+        $this->assertNotNull($entry1->offer_expires_at);
+
+        // Simulate offer expiry by backdating the expiry
+        $entry1->update(['offer_expires_at' => now()->subMinutes(1)]);
+
+        // Trigger the expiry process — should expire entry1 and offer to entry2
+        $service = app(BookingService::class);
+        $service->expireStaleHolds();
+
+        // Verify entry1 is now expired
+        $entry1->refresh();
+        $this->assertEquals(WaitlistEntry::STATUS_EXPIRED, $entry1->status);
+
+        // Verify entry2 was promoted to offered
+        $entry2 = WaitlistEntry::find($entry2Id);
+        $this->assertEquals(WaitlistEntry::STATUS_OFFERED, $entry2->status);
+        $this->assertNotNull($entry2->offered_at);
+        $this->assertNotNull($entry2->offer_expires_at);
+
+        // Verify entry2 can accept the offer and get a confirmed booking
+        $acceptResponse = $this->withHeaders($this->auth())
+            ->postJson("/api/waitlist/{$entry2Id}/accept");
+
+        $acceptResponse->assertStatus(200)
+            ->assertJsonPath('data.status', 'confirmed')
+            ->assertJsonPath('data.learner_id', $this->learner2->id);
+
+        // Verify the entry was marked as accepted
+        $entry2->refresh();
+        $this->assertEquals(WaitlistEntry::STATUS_ACCEPTED, $entry2->status);
     }
 
     public function test_full_hold_confirm_cancel_reschedule_sequence(): void

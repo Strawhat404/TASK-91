@@ -61,6 +61,13 @@ class PermissionSeeder extends Seeder
             // Field placements
             ['name' => 'View Field Placements', 'slug' => 'placements.view', 'description' => 'View learner field placement assignments.'],
             ['name' => 'Manage Field Placements', 'slug' => 'placements.manage', 'description' => 'Create, update, and cancel field placements.'],
+
+            // Route packages
+            ['name' => 'View Route Packages', 'slug' => 'packages.view', 'description' => 'View route package definitions and publishing status.'],
+            ['name' => 'Manage Route Packages', 'slug' => 'packages.manage', 'description' => 'Create, update, publish, and archive route packages.'],
+
+            // Analytics
+            ['name' => 'View Analytics', 'slug' => 'analytics.view', 'description' => 'View operational analytics dashboards and metrics.'],
         ];
 
         foreach ($permissions as &$permission) {
@@ -83,6 +90,8 @@ class PermissionSeeder extends Seeder
                 'reports.manage', 'reports.view',
                 'audit.view',
                 'placements.view', 'placements.manage',
+                'packages.view', 'packages.manage',
+                'analytics.view',
             ],
             'planner' => [
                 'users.view',
@@ -94,6 +103,8 @@ class PermissionSeeder extends Seeder
                 'exercises.view',
                 'reports.manage', 'reports.view',
                 'placements.view', 'placements.manage',
+                'packages.view', 'packages.manage',
+                'analytics.view',
             ],
             'reviewer' => [
                 'users.view',
@@ -105,6 +116,9 @@ class PermissionSeeder extends Seeder
                 'exercises.view',
                 'reports.view',
                 'audit.view',
+                'placements.view',
+                'packages.view',
+                'analytics.view',
             ],
             'field_agent' => [
                 'learners.create', 'learners.view', 'learners.update',
@@ -114,6 +128,7 @@ class PermissionSeeder extends Seeder
                 'locations.view',
                 'exercises.view', 'exercises.attempt',
                 'placements.view', 'placements.manage',
+                'packages.view',
             ],
         ];
 

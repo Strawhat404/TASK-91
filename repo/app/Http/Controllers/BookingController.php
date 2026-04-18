@@ -229,11 +229,19 @@ class BookingController extends Controller
         // Scope results based on user role
         $user = $request->user();
         if (!$user->hasRole('admin') && !$user->hasRole('planner')) {
-            // Restricted roles only see waitlist entries for learners they have bookings for
+            // Restricted roles only see waitlist entries for learners they are linked to
             $userId = $user->id;
             $query->whereHas('learner', function ($lq) use ($userId) {
-                $lq->whereHas('bookings', function ($bq) use ($userId) {
-                    $bq->where('booked_by', $userId);
+                $lq->where(function ($q) use ($userId) {
+                    $q->whereHas('bookings', function ($bq) use ($userId) {
+                        $bq->where('booked_by', $userId);
+                    })
+                    ->orWhereHas('enrollments', function ($eq) use ($userId) {
+                        $eq->where('last_actor_id', $userId);
+                    })
+                    ->orWhereHas('fieldPlacements', function ($fq) use ($userId) {
+                        $fq->where('assigned_by', $userId);
+                    });
                 });
             });
         }

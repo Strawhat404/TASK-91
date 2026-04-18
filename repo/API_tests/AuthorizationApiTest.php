@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\ApiToken;
 use App\Models\Booking;
+use App\Models\FieldPlacement;
 use App\Models\Learner;
+use App\Models\Location;
 use App\Models\Permission;
 use App\Models\Resource;
 use App\Models\Role;
@@ -35,8 +37,9 @@ class AuthorizationApiTest extends TestCase
             'learners.view', 'learners.create', 'learners.update',
             'bookings.view', 'bookings.create', 'bookings.cancel',
             'resources.view', 'resources.manage',
+            'placements.view', 'placements.manage',
         ];
-        $fieldPerms = ['learners.view', 'learners.create', 'bookings.view', 'bookings.create'];
+        $fieldPerms = ['learners.view', 'learners.create', 'bookings.view', 'bookings.create', 'placements.view', 'placements.manage'];
 
         foreach ($allPerms as $p) {
             $perm = Permission::create(['name' => $p, 'slug' => $p]);
@@ -158,5 +161,43 @@ class AuthorizationApiTest extends TestCase
             ]);
 
         $response->assertStatus(403);
+    }
+
+    public function test_field_agent_can_view_learner_with_placement_link(): void
+    {
+        $location = Location::create([
+            'name' => 'Field Site', 'latitude' => 25.0, 'longitude' => 55.0, 'type' => 'field',
+        ]);
+
+        // Create a placement by the field agent to establish an operational link
+        FieldPlacement::create([
+            'learner_id' => $this->learner->id,
+            'location_id' => $location->id,
+            'assigned_by' => $this->fieldAgentUser->id,
+            'status' => 'active',
+            'start_date' => now()->addDays(1),
+        ]);
+
+        $response = $this->withHeaders(['Authorization' => "Bearer {$this->fieldAgentToken}"])
+            ->getJson("/api/learners/{$this->learner->id}");
+
+        $response->assertStatus(200);
+    }
+
+    public function test_field_agent_can_create_placement(): void
+    {
+        $location = Location::create([
+            'name' => 'New Site', 'latitude' => 25.0, 'longitude' => 55.0, 'type' => 'field',
+        ]);
+
+        $response = $this->withHeaders(['Authorization' => "Bearer {$this->fieldAgentToken}"])
+            ->postJson('/api/placements', [
+                'learner_id' => $this->learner->id,
+                'location_id' => $location->id,
+                'start_date' => now()->addDays(1)->toDateString(),
+            ]);
+
+        $response->assertStatus(201)
+            ->assertJsonPath('data.assigned_by', $this->fieldAgentUser->id);
     }
 }

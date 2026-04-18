@@ -12,8 +12,12 @@ if [ ! -f .env ] && [ -f .env.example ]; then
   cp .env.example .env
 fi
 
-# Composer lives in the image at /usr/local/bin/composer (see Dockerfile)
-/usr/local/bin/composer install --no-interaction --prefer-dist --optimize-autoloader
+# Dependencies are pre-installed at image build time (see Dockerfile).
+# Only re-run if the vendor directory is missing (e.g. volume mount overlay).
+if [ ! -d /var/www/vendor ]; then
+  echo "vendor/ not found (volume mount overlay); running composer install..."
+  /usr/local/bin/composer install --no-interaction --prefer-dist --optimize-autoloader
+fi
 
 if [ -f .env ] && ! grep -qE '^APP_KEY=.+' .env; then
   php artisan key:generate --force
@@ -74,7 +78,7 @@ if [ "${AUTORUN_SEED:-1}" = "1" ] && [ -f .env ]; then
   php docker/seed-if-empty.php
 fi
 
-# Signal that the entrypoint finished (composer, migrations, seeding all done)
+# Signal that the entrypoint finished (migrations, seeding all done)
 touch /var/www/storage/.entrypoint-done
 
 exec /usr/local/bin/docker-php-entrypoint "$@"

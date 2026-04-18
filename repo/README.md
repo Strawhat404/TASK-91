@@ -1,33 +1,31 @@
 # Learning Management System API
 
+**Project type: backend**
+
 Monolithic Laravel 11 API backend for learner management, enrollment workflows, scheduling/booking, location services, security training, and audit/reporting. Designed for single-machine Docker deployment with no external service dependencies.
 
 ## Requirements
 
 - Docker and Docker Compose
-- No local PHP or Composer installation required
+- No local PHP or Composer installation required (all dependencies are pre-installed in the Docker image at build time)
 
 ## Quick Start
 
 ```bash
-# Optional: create .env from the example (the app entrypoint does this automatically
-# if .env is missing and .env.example exists)
-# cp .env.example .env
-
-# Build and start services (app, webserver, mysql). The app container runs
-# composer install on boot, generates APP_KEY if missing, runs migrations, and
-# seeds roles/permissions when the roles table is empty (set AUTORUN_MIGRATIONS=0
-# or AUTORUN_SEED=0 to skip those steps).
-docker compose up -d --build
+# Build and start all services (app, webserver, mysql).
+# Dependencies are pre-installed in the image. On first boot the entrypoint
+# generates APP_KEY if missing, runs migrations, and seeds roles/permissions/demo users
+# when the roles table is empty (set AUTORUN_MIGRATIONS=0 or AUTORUN_SEED=0 to skip).
+docker-compose up -d --build
 
 # Verify the application is running
 curl http://localhost:8000/api/health
 # Expected: {"status":"ok"}
 ```
 
-Use the **`app`** service for Composer or Artisan (not `webserver`). Example: `docker compose exec app php artisan …`.
+Use the **`app`** service for Artisan commands (not `webserver`). Example: `docker-compose exec app php artisan …`.
 
-If you change the Dockerfile, rebuild with `docker compose up -d --build`.
+If you change the Dockerfile, rebuild with `docker-compose up -d --build`.
 
 ## Docker Services
 
@@ -42,19 +40,36 @@ If you change the Dockerfile, rebuild with `docker compose up -d --build`.
 
 ```bash
 # View logs
-docker compose logs -f app
+docker-compose logs -f app
 
 # Open a shell in the app container
-docker compose exec app bash
+docker-compose exec app bash
 
 # Run artisan commands
-docker compose exec app php artisan <command>
+docker-compose exec app php artisan <command>
 
 # Stop all services
-docker compose down
+docker-compose down
 
 # Rebuild after Dockerfile changes
-docker compose up -d --build
+docker-compose up -d --build
+```
+
+## Demo Credentials
+
+The database seeder creates four demo users (one per role). Use these to test the API:
+
+| Role          | Username      | Password          | Login Command |
+| ------------- | ------------- | ----------------- | ------------- |
+| `admin`       | `admin`       | `Admin1234!@`     | `curl -X POST http://localhost:8000/api/auth/login -H "Content-Type: application/json" -d '{"username":"admin","password":"Admin1234!@"}'` |
+| `planner`     | `planner`     | `Planner1234!@`   | `curl -X POST http://localhost:8000/api/auth/login -H "Content-Type: application/json" -d '{"username":"planner","password":"Planner1234!@"}'` |
+| `reviewer`    | `reviewer`    | `Reviewer1234!@`  | `curl -X POST http://localhost:8000/api/auth/login -H "Content-Type: application/json" -d '{"username":"reviewer","password":"Reviewer1234!@"}'` |
+| `field_agent` | `field_agent` | `Agent1234!@`     | `curl -X POST http://localhost:8000/api/auth/login -H "Content-Type: application/json" -d '{"username":"field_agent","password":"Agent1234!@"}'` |
+
+Each login returns a Bearer token. Use it for subsequent requests:
+```bash
+curl http://localhost:8000/api/auth/me \
+  -H "Authorization: Bearer <token>"
 ```
 
 ## Running Tests
@@ -64,31 +79,31 @@ docker compose up -d --build
 ./run_tests.sh
 
 # Or run explicitly inside a running container
-docker compose exec app bash run_tests.sh
+docker-compose exec app bash run_tests.sh
 
 # Run all PHPUnit suites (includes custom suites registered in phpunit.xml)
-docker compose exec app php artisan test
+docker-compose exec app php artisan test
 
 # Run specific test suites by name
-docker compose exec app php artisan test --testsuite=CustomUnit
-docker compose exec app php artisan test --testsuite=CustomAPI
+docker-compose exec app php artisan test --testsuite=CustomUnit
+docker-compose exec app php artisan test --testsuite=CustomAPI
 
 # Or run by directory
-docker compose exec app php vendor/bin/phpunit unit_tests/
-docker compose exec app php vendor/bin/phpunit API_tests/
+docker-compose exec app php vendor/bin/phpunit unit_tests/
+docker-compose exec app php vendor/bin/phpunit API_tests/
 
 # Run a single test file
-docker compose exec app php vendor/bin/phpunit unit_tests/DataNormalizationTest.php
+docker-compose exec app php vendor/bin/phpunit unit_tests/DataNormalizationTest.php
 ```
 
-`./run_tests.sh` works both locally and in CI. When run outside Docker it detects `docker compose` (with fallback to `docker-compose`), ensures services are up, and executes tests inside the app container automatically.
+`./run_tests.sh` works both locally and in CI. When run outside Docker it detects `docker-compose` (with fallback to `docker compose`), ensures services are up, and executes tests inside the app container automatically.
 
 ### Test Suite Summary
 
-| Suite       | Location      | Tests | Covers                                                                                                                                              |
+| Suite       | Location      | Files | Covers                                                                                                                                              |
 | ----------- | ------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Custom Unit | `unit_tests/` | 151   | Normalization, deduplication, enrollment states, booking rules/versioning, audit chaining/tamper detection, encryption/masking, geofencing, password policy, approval role enforcement, waitlist lifecycle, log redaction |
-| Custom API  | `API_tests/`  | 111   | Auth, permissions, authorization, learner CRUD/search/import, enrollment workflow/transitions, approvals, booking conflicts, location disclosure, resources/schedules/routes, reports, object authorization, waitlist lifecycle/backfill |
+| Custom Unit | `unit_tests/` | 14    | Normalization, deduplication, enrollment states, booking rules/versioning, audit chaining/tamper detection, encryption/masking, geofencing, password policy, approval role enforcement, waitlist lifecycle, log redaction |
+| Custom API  | `API_tests/`  | 22    | Auth, permissions, authorization, learner CRUD/search/import, enrollment workflow/transitions, approvals, booking lifecycle/conflicts, location disclosure, resources/schedules/routes, reports, analytics, packages, exercises/cohorts/attempts, audit HTTP, field placements, object authorization, waitlist lifecycle/backfill, endpoint coverage |
 
 ## API Overview
 
@@ -102,17 +117,20 @@ All protected endpoints require `Authorization: Bearer <token>`.
 | Learners    | `/learners`                                                                                | CRUD, search, filter, paginate                      |
 | Import      | `/import/learners`                                                                         | Bulk CSV/XLSX import (up to 10,000 rows)            |
 | Enrollments | `/enrollments`, `/enrollments/{id}/transition`, `/submit`, `/review`, `/cancel`, `/refund` | State machine workflow with approval levels         |
-| Approvals   | `/approvals`, `/approvals/{id}/decide`, `/claim`                                           | Review queue with sync/async processing             |
+| Approvals   | `/approvals`, `/approvals/{id}/decide`, `/decide-sync`, `/claim`                           | Review queue with sync/async processing             |
 | Bookings    | `/bookings`, `/bookings/{id}/confirm`, `/cancel`, `/reschedule`                            | Provisional holds, conflict detection, late cancel  |
 | Waitlist    | `/waitlist`, `/waitlist/{id}/accept`                                                       | Position-based waitlist with offer expiry           |
 | Locations   | `/locations`, `/locations/nearby`, `/locations/{id}/geofence`                              | Role-based coordinate disclosure, Haversine sorting |
 | Exercises   | `/exercises`, `/cohorts`, `/cohorts/assign`                                                | Training exercise management, cohort publishing     |
-| Attempts    | `/attempts`, `/attempts/{id}/action`, `/submit`                                            | Exercise attempts with action trails, auto-scoring  |
+| Attempts    | `/attempts`, `/attempts/{id}/action`, `/attempts/{id}/submit`                              | Exercise attempts with action trails, auto-scoring  |
 | Placements  | `/placements`, `/placements/{id}`, `/placements/{id}/cancel`                               | Field placement assignment and lifecycle            |
-| Packages    | `/packages`, `/packages/{id}/publish`, `/packages/{id}/archive`                            | Route/group package publishing workflow             |
-| Analytics   | `/analytics/overview`, `/enrollments`, `/bookings`, `/placements`, `/operations`           | Operational metrics and back-office dashboard       |
+| Packages    | `/packages`, `/packages/{id}`, `/packages/{id}/publish`, `/packages/{id}/archive`          | Route/group package publishing workflow             |
+| Analytics   | `/analytics/overview`, `/analytics/enrollments`, `/analytics/bookings`, `/analytics/placements`, `/analytics/operations` | Operational metrics and back-office dashboard |
 | Audit       | `/audit`, `/audit/verify`, `/audit/entity/{type}/{id}`                                     | Hash-chained append-only audit log                  |
-| Reports     | `/reports`, `/reports/{id}/generate`, `/download`                                          | Report definitions with CSV/JSON export             |
+| Reports     | `/reports`, `/reports/{id}/generate`, `/reports/{id}/download`                              | Report definitions with CSV/JSON export             |
+| Resources   | `/resources`, `/resources/{id}`                                                            | Resource CRUD with capacity management              |
+| Schedules   | `/schedules`, `/schedules/{id}`, `/schedules/{id}/slots`                                   | Schedule CRUD with slot generation                  |
+| Routes      | `/routes`, `/routes/{id}`, `/routes/{id}/versions`                                         | Route CRUD with version history                     |
 
 ## Project Structure
 
@@ -121,45 +139,62 @@ app/
 ├── Console/              # Artisan commands
 ├── Exceptions/           # Structured JSON error handling
 ├── Http/
-│   ├── Controllers/      # 13 API controllers
+│   ├── Controllers/      # 16 API controllers + authorization trait
 │   ├── Middleware/        # Token auth, role/permission, lockout, request logging
 │   ├── Requests/         # Form request validation
 │   └── Resources/        # JSON resource transformers with PII masking
 ├── Jobs/                 # Queue jobs (enrollment approval processing)
-├── Models/               # 18 Eloquent models with traits
+├── Models/               # 26 Eloquent models with traits
 │   └── Traits/           # EncryptsPii, AuditsTimestamps
 ├── Providers/            # Service providers
-└── Services/             # 8 business logic services
+└── Services/             # 10 business logic services
 config/                   # Application configuration
 database/
 ├── factories/            # Model factories
-├── migrations/           # 26 migration files
-└── seeders/              # Role, permission, and database seeders
+├── migrations/           # 28 migration files
+└── seeders/              # Role, permission, demo user, and database seeders
 docker/
 └── nginx/                # Nginx configuration
 routes/
 └── api.php               # All API route definitions
 tests/                    # PHPUnit base classes
-unit_tests/               # 14 unit test files (151 tests)
-API_tests/                # 17 API test files (111 tests)
+unit_tests/               # 14 unit test files
+API_tests/                # 22 API test files
 run_tests.sh              # Test runner with summary output
 ```
 
 ## Roles and Permissions
 
-| Role          | Description                                                         |
-| ------------- | ------------------------------------------------------------------- |
-| `admin`       | Full system access (27 permissions)                                 |
-| `planner`     | Learner management, scheduling, locations, reports (21 permissions) |
-| `reviewer`    | Enrollment approval, audit viewing (10 permissions)                 |
-| `field_agent` | Field-level learner and booking access (11 permissions)             |
+| Role          | Description                                                                  |
+| ------------- | ---------------------------------------------------------------------------- |
+| `admin`       | Full system access (32 permissions)                                          |
+| `planner`     | Learner management, scheduling, locations, reports, packages (27 permissions)|
+| `reviewer`    | Enrollment approval, audit viewing, read-only analytics (13 permissions)     |
+| `field_agent` | Field-level learner, booking, and placement access (15 permissions)          |
+
+### Permission Domains
+
+| Domain       | Permissions                                                      |
+| ------------ | ---------------------------------------------------------------- |
+| Users        | `users.manage`, `users.view`                                     |
+| Learners     | `learners.create`, `learners.view`, `learners.update`, `learners.import`, `learners.duplicates` |
+| Enrollments  | `enrollments.create`, `enrollments.view`, `enrollments.update`, `enrollments.approve`, `enrollments.cancel` |
+| Bookings     | `bookings.create`, `bookings.view`, `bookings.update`, `bookings.cancel` |
+| Resources    | `resources.manage`, `resources.view`                             |
+| Locations    | `locations.manage`, `locations.view`, `locations.view_precise`   |
+| Exercises    | `exercises.manage`, `exercises.view`, `exercises.attempt`        |
+| Reports      | `reports.manage`, `reports.view`                                 |
+| Audit        | `audit.view`                                                     |
+| Placements   | `placements.view`, `placements.manage`                           |
+| Packages     | `packages.view`, `packages.manage`                               |
+| Analytics    | `analytics.view`                                                 |
 
 ## Verification Checklist
 
 1. **Start the application**
 
    ```bash
-   docker compose up -d --build
+   docker-compose up -d --build
    # .env is created from .env.example on first boot if missing
    ```
 
@@ -174,16 +209,30 @@ run_tests.sh              # Test runner with summary output
 
    ```bash
    ./run_tests.sh
-   # Expected: ALL PASSED with 262+ tests
    ```
 
-4. **Test authentication flow**
+4. **Test authentication flow (all roles)**
 
    ```bash
-   # Login
+   # Login as admin
    curl -X POST http://localhost:8000/api/auth/login \
      -H "Content-Type: application/json" \
-     -d '{"username":"admin","password":"YourPassword1!"}'
+     -d '{"username":"admin","password":"Admin1234!@"}'
+
+   # Login as planner
+   curl -X POST http://localhost:8000/api/auth/login \
+     -H "Content-Type: application/json" \
+     -d '{"username":"planner","password":"Planner1234!@"}'
+
+   # Login as reviewer
+   curl -X POST http://localhost:8000/api/auth/login \
+     -H "Content-Type: application/json" \
+     -d '{"username":"reviewer","password":"Reviewer1234!@"}'
+
+   # Login as field_agent
+   curl -X POST http://localhost:8000/api/auth/login \
+     -H "Content-Type: application/json" \
+     -d '{"username":"field_agent","password":"Agent1234!@"}'
 
    # Use the returned token for subsequent requests
    curl http://localhost:8000/api/auth/me \
@@ -194,3 +243,4 @@ run_tests.sh              # Test runner with summary output
    - Admin can access all endpoints
    - Field agent cannot access `/api/import/learners` (403)
    - Field agent sees obfuscated coordinates on location endpoints
+   - Reviewer cannot modify resources (403)

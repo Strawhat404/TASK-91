@@ -77,6 +77,11 @@ class Learner extends Model
         return $this->hasMany(Booking::class);
     }
 
+    public function fieldPlacements(): HasMany
+    {
+        return $this->hasMany(FieldPlacement::class);
+    }
+
     public function exerciseAttempts(): HasMany
     {
         return $this->hasMany(ExerciseAttempt::class);

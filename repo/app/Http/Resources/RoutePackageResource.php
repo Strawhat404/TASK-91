@@ -16,6 +16,8 @@ class RoutePackageResource extends JsonResource
             'status' => $this->status,
             'route_ids' => $this->route_ids,
             'target_group' => $this->target_group,
+            'created_by' => $this->created_by,
+            'creator' => new UserResource($this->whenLoaded('creator')),
             'published_by' => $this->published_by,
             'publisher' => new UserResource($this->whenLoaded('publisher')),
             'published_at' => $this->published_at?->toIso8601String(),

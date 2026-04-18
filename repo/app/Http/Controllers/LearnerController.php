@@ -26,7 +26,8 @@ class LearnerController extends Controller
     {
         $query = Learner::with('identifiers');
 
-        // Scope results for restricted roles: only show learners linked via bookings/enrollments
+        // Scope results for restricted roles: only show learners linked via
+        // bookings, enrollments, or field placements the user created/manages
         $user = $request->user();
         if (!$user->hasRole('admin') && !$user->hasRole('planner')) {
             $userId = $user->id;
@@ -37,6 +38,9 @@ class LearnerController extends Controller
                     })
                     ->orWhereHas('bookings', function ($bq) use ($userId) {
                         $bq->where('booked_by', $userId);
+                    })
+                    ->orWhereHas('fieldPlacements', function ($fq) use ($userId) {
+                        $fq->where('assigned_by', $userId);
                     });
             });
         }

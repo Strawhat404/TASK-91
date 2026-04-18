@@ -21,11 +21,17 @@ RUN chmod +x /usr/local/bin/composer && ln -sf /usr/local/bin/composer /usr/bin/
 # Set working directory
 WORKDIR /var/www
 
-# Copy application files
+# Copy composer files first for layer caching
+COPY composer.json composer.lock /var/www/
+
+# Install dependencies at build time (cached unless composer.json/lock changes)
+RUN /usr/local/bin/composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts
+
+# Copy full application
 COPY . /var/www
 
-# Install dependencies at build time (bind mount overlays at runtime; entrypoint reinstalls)
-RUN /usr/local/bin/composer install --no-interaction --prefer-dist --optimize-autoloader
+# Run post-install scripts after full source is available
+RUN /usr/local/bin/composer run-script post-autoload-dump 2>/dev/null || true
 
 # Set permissions
 RUN chown -R www-data:www-data /var/www/storage /var/www/bootstrap/cache

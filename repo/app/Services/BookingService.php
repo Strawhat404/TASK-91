@@ -253,9 +253,11 @@ class BookingService
 
     /**
      * Expire stale provisional holds and waitlist offers.
+     * When a waitlist offer expires, the next person in line is automatically offered.
      */
     public function expireStaleHolds(): void
     {
+        // Expire stale provisional booking holds
         Booking::where('status', Booking::STATUS_PROVISIONAL)
             ->where('hold_expires_at', '<', now())
             ->update([
@@ -264,11 +266,26 @@ class BookingService
                 'cancellation_type' => 'hold_expired',
             ]);
 
+        // Collect expired waitlist offers before expiring them so we can backfill
+        $expiredOffers = WaitlistEntry::where('status', WaitlistEntry::STATUS_OFFERED)
+            ->where('offer_expires_at', '<', now())
+            ->get();
+
+        // Expire the offers
         WaitlistEntry::where('status', WaitlistEntry::STATUS_OFFERED)
             ->where('offer_expires_at', '<', now())
             ->update([
                 'status' => WaitlistEntry::STATUS_EXPIRED,
             ]);
+
+        // Promote next-in-line for each expired offer
+        foreach ($expiredOffers as $expiredOffer) {
+            $this->offerToWaitlist(
+                $expiredOffer->resource_id,
+                $expiredOffer->desired_start_time,
+                $expiredOffer->desired_end_time
+            );
+        }
     }
 
     /**

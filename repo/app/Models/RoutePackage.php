@@ -19,6 +19,7 @@ class RoutePackage extends Model
         'name',
         'description',
         'status',
+        'created_by',
         'route_ids',
         'target_group',
         'published_by',
@@ -33,6 +34,11 @@ class RoutePackage extends Model
             'metadata' => 'array',
             'published_at' => 'datetime',
         ];
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function publisher(): BelongsTo
