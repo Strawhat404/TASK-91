@@ -11,7 +11,8 @@ return new class extends Migration
         Schema::create('schedules', function (Blueprint $table) {
             $table->id();
             $table->foreignId('resource_id')->constrained()->cascadeOnDelete();
-            $table->date('date');
+            $table->date('date')->nullable();
+            $table->unsignedTinyInteger('day_of_week')->nullable();
             $table->time('start_time');
             $table->time('end_time');
             $table->integer('slot_duration_minutes')->default(15);

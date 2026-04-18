@@ -8,6 +8,24 @@ use Illuminate\Support\Facades\DB;
 class AuditService
 {
     /**
+     * Record an audit event using an array payload (convenience wrapper for log()).
+     */
+    public function record(array $data): AuditEvent
+    {
+        return $this->log(
+            eventType: $data['event_type'] ?? 'unknown',
+            entityType: $data['entity_type'] ?? 'unknown',
+            entityId: (int) ($data['entity_id'] ?? 0),
+            actorId: $data['actor_id'] ?? null,
+            oldValues: isset($data['changes']) ? array_map(fn($v) => $v[0] ?? null, $data['changes']) : ($data['old_values'] ?? null),
+            newValues: isset($data['changes']) ? array_map(fn($v) => $v[1] ?? null, $data['changes']) : ($data['new_values'] ?? null),
+            description: $data['description'] ?? null,
+            ipAddress: $data['ip_address'] ?? null,
+            actorType: $data['actor_type'] ?? 'user',
+        );
+    }
+
+    /**
      * Log an audit event with hash chaining for tamper evidence.
      */
     public function log(
