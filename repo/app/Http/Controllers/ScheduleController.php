@@ -28,13 +28,24 @@ class ScheduleController extends Controller
         return response()->json($query->orderBy('date', 'desc')->paginate($perPage));
     }
 
+    private function normalizeTimeFields(Request $request): void
+    {
+        foreach (['start_time', 'end_time'] as $field) {
+            if ($request->has($field) && preg_match('/^\d{2}:\d{2}$/', $request->input($field))) {
+                $request->merge([$field => $request->input($field) . ':00']);
+            }
+        }
+    }
+
     public function store(Request $request): JsonResponse
     {
+        $this->normalizeTimeFields($request);
+
         $request->validate([
             'resource_id' => 'required|exists:resources,id',
             'date' => 'required|date',
-            'start_time' => 'required|date_format:H:i',
-            'end_time' => 'required|date_format:H:i|after:start_time',
+            'start_time' => 'required|date_format:H:i:s',
+            'end_time' => 'required|date_format:H:i:s|after:start_time',
             'slot_duration_minutes' => 'nullable|integer|min:1',
             'capacity_per_slot' => 'nullable|integer|min:1',
             'is_active' => 'nullable|boolean',
@@ -68,11 +79,13 @@ class ScheduleController extends Controller
 
     public function update(Request $request, int $id): JsonResponse
     {
+        $this->normalizeTimeFields($request);
+
         $request->validate([
             'resource_id' => 'sometimes|required|exists:resources,id',
             'date' => 'sometimes|required|date',
-            'start_time' => 'sometimes|required|date_format:H:i',
-            'end_time' => 'sometimes|required|date_format:H:i|after:start_time',
+            'start_time' => 'sometimes|required|date_format:H:i:s',
+            'end_time' => 'sometimes|required|date_format:H:i:s|after:start_time',
             'slot_duration_minutes' => 'nullable|integer|min:1',
             'capacity_per_slot' => 'nullable|integer|min:1',
             'is_active' => 'nullable|boolean',

@@ -122,6 +122,8 @@ class AuditService
         }
 
         return [
+            'valid' => $invalid === 0,
+            'checked_count' => $events->count(),
             'total_events' => $events->count(),
             'valid_links' => $valid,
             'invalid_links' => $invalid,
