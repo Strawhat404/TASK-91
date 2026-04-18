@@ -41,27 +41,30 @@ class AuditHttpApiTest extends TestCase
 
         // Seed audit events via the service for chain integrity
         $auditService = app(AuditService::class);
-        $auditService->record([
-            'event_type' => 'create',
-            'entity_type' => 'learner',
-            'entity_id' => 1,
-            'actor_id' => $this->user->id,
-            'changes' => ['first_name' => [null, 'Jane']],
-        ]);
-        $auditService->record([
-            'event_type' => 'update',
-            'entity_type' => 'learner',
-            'entity_id' => 1,
-            'actor_id' => $this->user->id,
-            'changes' => ['last_name' => ['Doe', 'Smith']],
-        ]);
-        $auditService->record([
-            'event_type' => 'create',
-            'entity_type' => 'enrollment',
-            'entity_id' => 10,
-            'actor_id' => $this->user->id,
-            'changes' => ['status' => [null, 'draft']],
-        ]);
+        $auditService->log(
+            eventType: 'create',
+            entityType: 'learner',
+            entityId: 1,
+            actorId: $this->user->id,
+            oldValues: null,
+            newValues: ['first_name' => 'Jane'],
+        );
+        $auditService->log(
+            eventType: 'update',
+            entityType: 'learner',
+            entityId: 1,
+            actorId: $this->user->id,
+            oldValues: ['last_name' => 'Doe'],
+            newValues: ['last_name' => 'Smith'],
+        );
+        $auditService->log(
+            eventType: 'create',
+            entityType: 'enrollment',
+            entityId: 10,
+            actorId: $this->user->id,
+            oldValues: null,
+            newValues: ['status' => 'draft'],
+        );
     }
 
     private function auth(): array

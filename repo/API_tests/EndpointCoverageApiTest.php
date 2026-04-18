@@ -247,7 +247,7 @@ class EndpointCoverageApiTest extends TestCase
     {
         $schedule = Schedule::create([
             'resource_id' => $this->resource->id,
-            'day_of_week' => 1,
+            'date' => now()->addDays(1)->toDateString(),
             'start_time' => '09:00:00',
             'end_time' => '17:00:00',
             'is_active' => true,
@@ -263,7 +263,7 @@ class EndpointCoverageApiTest extends TestCase
     {
         $schedule = Schedule::create([
             'resource_id' => $this->resource->id,
-            'day_of_week' => 1,
+            'date' => now()->addDays(1)->toDateString(),
             'start_time' => '09:00:00',
             'end_time' => '17:00:00',
             'is_active' => true,
@@ -281,7 +281,7 @@ class EndpointCoverageApiTest extends TestCase
     {
         $schedule = Schedule::create([
             'resource_id' => $this->resource->id,
-            'day_of_week' => 1,
+            'date' => now()->addDays(1)->toDateString(),
             'start_time' => '09:00:00',
             'end_time' => '17:00:00',
             'is_active' => true,
